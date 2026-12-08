@@ -1,3 +1,4 @@
+
 name: NorteLog CI
 
 on:
@@ -51,6 +52,16 @@ jobs:
         run: |
           k3d cluster create mini-nortelog --servers 1 --agents 2 -p "8080:80@loadbalancer" --wait
 
+      - name: Preparar secreto temporal de PostgreSQL
+        run: |
+          kubectl apply -f k8s/base/namespace.yaml
+          kubectl create secret generic postgres-secret \
+            --namespace mini-nortelog \
+            --from-literal=POSTGRES_DB=nortelog \
+            --from-literal=POSTGRES_USER=nortelog \
+            --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Desplegar NorteLog
         run: |
           kubectl apply -k k8s/overlays/local
@@ -67,3 +78,11 @@ jobs:
           curl --fail -H "Host: web.nortelog.localhost" http://localhost:8080
           curl --fail -H "Host: envios.nortelog.localhost" http://localhost:8080
           curl --fail -H "Host: adminer.nortelog.localhost" http://localhost:8080
+
+      - name: Mostrar diagnóstico si falla el despliegue
+        if: failure()
+        run: |
+          kubectl get pods -n mini-nortelog -o wide || true
+          kubectl get pvc -n mini-nortelog || true
+          kubectl describe pods -n mini-nortelog || true
+          kubectl logs deployment/postgres -n mini-nortelog --all-containers=true --tail=100 || true
