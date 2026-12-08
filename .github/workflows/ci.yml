@@ -1,4 +1,3 @@
-
 name: NorteLog CI
 
 on:
@@ -75,14 +74,30 @@ jobs:
 
       - name: Comprobar servicios HTTP
         run: |
-          curl --fail -H "Host: web.nortelog.localhost" http://localhost:8080
-          curl --fail -H "Host: envios.nortelog.localhost" http://localhost:8080
-          curl --fail -H "Host: adminer.nortelog.localhost" http://localhost:8080
+          curl --fail --show-error -H "Host: web.nortelog.localhost" http://localhost:8080
+          curl --fail --show-error -H "Host: envios.nortelog.localhost" http://localhost:8080
+          curl --fail --show-error -H "Host: adminer.nortelog.localhost" http://localhost:8080
 
       - name: Mostrar diagnóstico si falla el despliegue
         if: failure()
         run: |
+          echo "=== PODS DE NORTELOG ==="
           kubectl get pods -n mini-nortelog -o wide || true
+
+          echo "=== PVC DE NORTELOG ==="
           kubectl get pvc -n mini-nortelog || true
+
+          echo "=== DETALLES DE LOS PODS ==="
           kubectl describe pods -n mini-nortelog || true
+
+          echo "=== LOGS DE POSTGRESQL ==="
           kubectl logs deployment/postgres -n mini-nortelog --all-containers=true --tail=100 || true
+
+          echo "=== PODS DEL SISTEMA ==="
+          kubectl get pods -n kube-system -o wide || true
+
+          echo "=== SERVICIOS DEL SISTEMA ==="
+          kubectl get svc -n kube-system || true
+
+          echo "=== INGRESS DE NORTELOG ==="
+          kubectl describe ingress -n mini-nortelog || true
