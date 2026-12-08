@@ -1,0 +1,27 @@
+name: NorteLog CI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/kubernetes-base
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    name: Validar manifiestos Kubernetes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Validar manifiestos Kubernetes
+        run: |
+          kubectl kustomize k8s/overlays/local
+
