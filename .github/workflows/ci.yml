@@ -31,3 +31,39 @@ jobs:
         run: |
           kubectl kustomize k8s/overlays/local | kubeconform -strict -summary
 
+  deploy:
+    name: Desplegar NorteLog en k3d
+    runs-on: ubuntu-latest
+    needs: validate
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Instalar k3d
+        run: |
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+
+      - name: Crear clúster k3d
+        run: |
+          k3d cluster create mini-nortelog --servers 1 --agents 2 -p "8080:80@loadbalancer" --wait
+
+      - name: Desplegar NorteLog
+        run: |
+          kubectl apply -k k8s/overlays/local
+
+      - name: Esperar a que los despliegues estén disponibles
+        run: |
+          kubectl rollout status deployment/web -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/envios -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/postgres -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/adminer -n mini-nortelog --timeout=180s
+
+      - name: Comprobar servicios HTTP
+        run: |
+          curl --fail -H "Host: web.nortelog.localhost" http://localhost:8080
+          curl --fail -H "Host: envios.nortelog.localhost" http://localhost:8080
+          curl --fail -H "Host: adminer.nortelog.localhost" http://localhost:8080
