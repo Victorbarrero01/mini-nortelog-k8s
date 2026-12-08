@@ -9,6 +9,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     name: Validar manifiestos Kubernetes
@@ -21,7 +24,10 @@ jobs:
       - name: Instalar kubectl
         uses: azure/setup-kubectl@v4
 
-      - name: Validar manifiestos Kubernetes
+      - name: Instalar Kubeconform
+        uses: bmuschko/setup-kubeconform@v1
+
+      - name: Generar y validar manifiestos
         run: |
-          kubectl kustomize k8s/overlays/local
+          kubectl kustomize k8s/overlays/local | kubeconform -strict -summary
 
