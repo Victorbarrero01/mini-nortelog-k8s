@@ -74,9 +74,30 @@ jobs:
 
       - name: Comprobar servicios HTTP
         run: |
-          curl --fail --show-error -H "Host: web.nortelog.localhost" http://localhost:8080
-          curl --fail --show-error -H "Host: envios.nortelog.localhost" http://localhost:8080
-          curl --fail --show-error -H "Host: adminer.nortelog.localhost" http://localhost:8080
+          comprobar_servicio() {
+            HOST="$1"
+
+            echo "Comprobando $HOST..."
+
+            for intento in $(seq 1 30); do
+              if curl --fail --silent --show-error \
+                -H "Host: $HOST" \
+                http://localhost:8080 -o /dev/null; then
+                echo "$HOST responde correctamente."
+                return 0
+              fi
+
+              echo "Intento $intento/30. Esperando 2 segundos..."
+              sleep 2
+            done
+
+            echo "ERROR: $HOST no responde."
+            return 1
+          }
+
+          comprobar_servicio web.nortelog.localhost
+          comprobar_servicio envios.nortelog.localhost
+          comprobar_servicio adminer.nortelog.localhost
 
       - name: Mostrar diagnóstico si falla el despliegue
         if: failure()
