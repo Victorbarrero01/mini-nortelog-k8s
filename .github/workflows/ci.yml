@@ -1,0 +1,124 @@
+name: NorteLog CI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/kubernetes-base
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validar manifiestos Kubernetes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Instalar Kubeconform
+        uses: bmuschko/setup-kubeconform@v1
+
+      - name: Generar y validar manifiestos
+        run: |
+          kubectl kustomize k8s/overlays/local | kubeconform -strict -summary
+
+  deploy:
+    name: Desplegar NorteLog en k3d
+    runs-on: ubuntu-latest
+    needs: validate
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Instalar k3d
+        run: |
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+
+      - name: Crear clúster k3d
+        run: |
+          k3d cluster create mini-nortelog --servers 1 --agents 2 -p "8080:80@loadbalancer" --wait
+
+      - name: Preparar secreto temporal de PostgreSQL
+        run: |
+          kubectl apply -f k8s/base/namespace.yaml
+          kubectl create secret generic postgres-secret \
+            --namespace mini-nortelog \
+            --from-literal=POSTGRES_DB=nortelog \
+            --from-literal=POSTGRES_USER=nortelog \
+            --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 24)" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Desplegar NorteLog
+        run: |
+          kubectl apply -k k8s/overlays/local
+
+      - name: Esperar a que los despliegues estén disponibles
+        run: |
+          kubectl rollout status deployment/web -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/envios -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/postgres -n mini-nortelog --timeout=180s
+          kubectl rollout status deployment/adminer -n mini-nortelog --timeout=180s
+
+      - name: Comprobar servicios HTTP
+        run: |
+          comprobar_servicio() {
+            HOST="$1"
+
+            echo "Comprobando $HOST..."
+
+            for intento in $(seq 1 30); do
+              if curl --fail --silent --show-error \
+                -H "Host: $HOST" \
+                http://localhost:8080 -o /dev/null; then
+                echo "$HOST responde correctamente."
+                return 0
+              fi
+
+              echo "Intento $intento/30. Esperando 2 segundos..."
+              sleep 2
+            done
+
+            echo "ERROR: $HOST no responde."
+            return 1
+          }
+
+          comprobar_servicio web.nortelog.localhost
+          comprobar_servicio envios.nortelog.localhost
+          comprobar_servicio adminer.nortelog.localhost
+
+      - name: Mostrar diagnóstico si falla el despliegue
+        if: failure()
+        run: |
+          echo "=== PODS DE NORTELOG ==="
+          kubectl get pods -n mini-nortelog -o wide || true
+
+          echo "=== PVC DE NORTELOG ==="
+          kubectl get pvc -n mini-nortelog || true
+
+          echo "=== DETALLES DE LOS PODS ==="
+          kubectl describe pods -n mini-nortelog || true
+
+          echo "=== LOGS DE POSTGRESQL ==="
+          kubectl logs deployment/postgres -n mini-nortelog --all-containers=true --tail=100 || true
+
+          echo "=== PODS DEL SISTEMA ==="
+          kubectl get pods -n kube-system -o wide || true
+
+          echo "=== SERVICIOS DEL SISTEMA ==="
+          kubectl get svc -n kube-system || true
+
+          echo "=== INGRESS DE NORTELOG ==="
+          kubectl describe ingress -n mini-nortelog || true

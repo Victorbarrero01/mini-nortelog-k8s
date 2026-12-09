@@ -1,37 +1,143 @@
-Mini NorteLog Kubernetes
+# Mini NorteLog Kubernetes
 
-Proyecto de despliegue de una infraestructura empresarial ficticia llamada NorteLog utilizando Kubernetes en un entorno local con k3d sobre Ubuntu en WSL2.
+Proyecto de despliegue y administración de una infraestructura empresarial ficticia llamada **NorteLog**, utilizando Kubernetes en un entorno local con **k3d sobre Ubuntu en WSL2**.
 
-Objetivo
+El objetivo es simular una pequeña infraestructura empresarial, aplicando buenas prácticas de contenedores, orquestación, persistencia, configuración y automatización.
 
-Desplegar y administrar una infraestructura que incluye:
+## Arquitectura
 
-Web: servidor Nginx personalizado.
+La infraestructura está formada por los siguientes servicios:
 
-Envíos: servicio HTTP basado en Traefik Whoami.
+| Servicio | Tecnología | Función |
+|---|---|---|
+| Web | Nginx | Servidor web personalizado |
+| Envíos | Traefik Whoami | Servicio HTTP de prueba |
+| Base de datos | PostgreSQL | Almacenamiento persistente |
+| Administración | Adminer | Interfaz web para PostgreSQL |
+| Entrada | Traefik Ingress | Acceso HTTP a los servicios |
 
-Base de datos: PostgreSQL con almacenamiento persistente.
+## Tecnologías
 
-Administración: interfaz web Adminer.
+- Ubuntu en WSL2
+- Docker
+- Kubernetes y K3s
+- k3d
+- kubectl
+- Kustomize
+- PostgreSQL
+- Adminer
+- Git y GitHub Actions
+- Kubeconform
 
-Entrada al clúster: Ingress mediante Traefik.
+## Requisitos previos
 
-Tecnologías
+- Ubuntu en WSL2
+- Docker instalado y funcionando
+- kubectl
+- k3d
+- Make
 
-Ubuntu en WSL2
+## Despliegue local
 
-Docker
+Clonar el repositorio:
 
-Kubernetes
+```bash
+git clone https://github.com/Victorbarrero01/mini-nortelog-k8s.git
+cd mini-nortelog-k8s
+```
 
-k3d y K3s
+Crear el clúster:
 
-kubectl
+```bash
+k3d cluster create --config k3d/cluster.yaml
+```
 
-Kustomize
+Preparar las variables de entorno:
 
-PostgreSQL
+```bash
+cp .env.example .env
+```
 
-Adminer
+Editar `.env` y establecer una contraseña segura para PostgreSQL.
 
-Git y GitHub Actions
+Crear el secreto de Kubernetes:
+
+```bash
+kubectl create secret generic postgres-secret \
+  --namespace mini-nortelog \
+  --from-env-file=.env
+```
+
+Desplegar NorteLog:
+
+```bash
+make deploy
+```
+
+## Acceso a los servicios
+
+Una vez desplegada la infraestructura:
+
+| Servicio | Dirección |
+|---|---|
+| Web | http://web.nortelog.localhost:8080 |
+| Envíos | http://envios.nortelog.localhost:8080 |
+| Adminer | http://adminer.nortelog.localhost:8080 |
+
+## Comandos disponibles
+
+| Comando | Descripción |
+|---|---|
+| `make help` | Mostrar comandos disponibles |
+| `make cluster-status` | Consultar el estado del clúster |
+| `make validate` | Generar los manifiestos |
+| `make deploy` | Desplegar NorteLog |
+| `make status` | Consultar el estado de la aplicación |
+| `make delete` | Eliminar los recursos desplegados |
+
+## Validación e integración continua
+
+El proyecto incorpora un flujo de integración continua mediante **GitHub Actions**.
+
+El workflow realiza dos trabajos:
+
+1. **Validate:** genera y valida los manifiestos Kubernetes utilizando Kustomize y Kubeconform.
+2. **Deploy:** crea un clúster k3d temporal, despliega NorteLog y comprueba la disponibilidad de los servicios HTTP.
+
+## Pruebas realizadas
+
+- Recuperación automática de pods.
+- Escalado de réplicas.
+- Distribución del tráfico entre pods.
+- Actualización y rollback de despliegues.
+- Detección y recuperación de nodos.
+- Persistencia de datos PostgreSQL.
+- Reconstrucción de la infraestructura.
+
+## Estructura del repositorio
+
+```text
+mini-nortelog-k8s/
+├── .github/
+│   └── workflows/
+├── docs/
+│   └── adr/
+├── k3d/
+├── k8s/
+│   ├── base/
+│   └── overlays/
+├── .env.example
+├── .gitignore
+├── Makefile
+└── README.md
+```
+
+## Estado del proyecto
+
+**En desarrollo.**
+
+Proyecto personal de aprendizaje y portfolio orientado a Kubernetes, contenedores y automatización de infraestructura.
+
+---
+
+Desarrollado por **Victor Barrero**.
