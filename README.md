@@ -1,3 +1,4 @@
+
 # Mini NorteLog Kubernetes
 
 Proyecto de despliegue y administración de una infraestructura empresarial ficticia llamada **NorteLog**, utilizando Kubernetes en un entorno local con **k3d sobre Ubuntu en WSL2**.
@@ -28,31 +29,65 @@ La infraestructura está formada por los siguientes servicios:
 - Adminer
 - Git y GitHub Actions
 - Kubeconform
+- Make
 
 ## Requisitos previos
 
-- Ubuntu en WSL2
-- Docker instalado y funcionando
-- kubectl
-- k3d
-- Make
+- Ubuntu en WSL2.
+- Docker instalado y funcionando.
+- kubectl.
+- k3d.
+- Make.
+- Kubeconform.
+
+## Estructura del repositorio
+
+```text
+mini-nortelog-k8s/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── docs/
+│   └── adr/
+│       └── 001-k3d.md
+├── k3d/
+│   └── cluster.yaml
+├── k8s/
+│   ├── base/
+│   │   ├── adminer/
+│   │   ├── envios/
+│   │   ├── postgres/
+│   │   ├── web/
+│   │   ├── ingress.yaml
+│   │   ├── namespace.yaml
+│   │   └── kustomization.yaml
+│   └── overlays/
+│       └── local/
+├── .env.example
+├── .gitignore
+├── LICENSE
+├── Makefile
+└── README.md
+```
 
 ## Despliegue local
 
-Clonar el repositorio:
+### 1. Clonar el repositorio
 
 ```bash
 git clone https://github.com/Victorbarrero01/mini-nortelog-k8s.git
 cd mini-nortelog-k8s
 ```
 
-Crear el clúster:
+### 2. Crear el clúster
 
 ```bash
 k3d cluster create --config k3d/cluster.yaml
 ```
 
-Preparar las variables de entorno:
+### 3. Configurar las variables de entorno
+
+Crear el archivo local a partir del ejemplo:
 
 ```bash
 cp .env.example .env
@@ -60,7 +95,9 @@ cp .env.example .env
 
 Editar `.env` y establecer una contraseña segura para PostgreSQL.
 
-Crear el secreto de Kubernetes:
+No compartas el archivo `.env` ni subas contraseñas reales a GitHub.
+
+### 4. Crear el secreto de Kubernetes
 
 ```bash
 kubectl create secret generic postgres-secret \
@@ -68,7 +105,13 @@ kubectl create secret generic postgres-secret \
   --from-env-file=.env
 ```
 
-Desplegar NorteLog:
+### 5. Validar los manifiestos
+
+```bash
+make validate
+```
+
+### 6. Desplegar NorteLog
 
 ```bash
 make deploy
@@ -83,6 +126,8 @@ Una vez desplegada la infraestructura:
 | Web | http://web.nortelog.localhost:8080 |
 | Envíos | http://envios.nortelog.localhost:8080 |
 | Adminer | http://adminer.nortelog.localhost:8080 |
+
+PostgreSQL funciona como base de datos interna del clúster y utiliza almacenamiento persistente.
 
 ## Comandos disponibles
 
@@ -114,23 +159,11 @@ El workflow realiza dos trabajos:
 - Persistencia de datos PostgreSQL.
 - Reconstrucción de la infraestructura.
 
-## Estructura del repositorio
+## Documentación
 
-```text
-mini-nortelog-k8s/
-├── .github/
-│   └── workflows/
-├── docs/
-│   └── adr/
-├── k3d/
-├── k8s/
-│   ├── base/
-│   └── overlays/
-├── .env.example
-├── .gitignore
-├── Makefile
-└── README.md
-```
+La decisión de utilizar k3d para ejecutar Kubernetes en local está documentada en:
+
+`docs/adr/001-k3d.md`
 
 ## Estado del proyecto
 
